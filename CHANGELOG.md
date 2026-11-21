@@ -5,6 +5,36 @@ Formato de fecha: AAAA-MM-DD.
 
 ---
 
+## 2026-11-21 - Autocobro: QR pagado con tarjeta grababa el func 2 sin numero de autorizacion
+
+CO27 caja 11 (autocobro), 20/11: 14 de 42 registros `func = 2` con la autorizacion vacia
+(`**008529,0000,N,01,...,162,,4395,...,1`). Todos eran pagos QR (`esqr = 1`) que el Newland informo con una
+tarjeta real (medios 17, 6, 5, 2). La respuesta `QRZ` si traia la autorizacion (ej. `644078`) y
+`ProtocoloTrxPrisma.GetRtaQrModo` la leia bien; los QR que quedan como tarjeta QR (medio 9) y los pagos que
+no son QR no tenian el problema.
+
+### Causa
+
+- `TarjOnlineTouch.h` armaba la lista de tarjetas (`ShowTarjeta`) sin cargar `LongAuto`, que queda en 0
+  (default de la propiedad). `frmTarjVerifone.h`, `frmPrismaECR.h` y `frmCloverECR.h` si lo cargan.
+- En el QR, al identificar la tarjeta real que informo el Newland, se copia `unitem->LongAuto` (0) sobre el
+  `longaut` correcto del QR.
+- `mpago_2` (`MPAGO.CPP`) recorta la autorizacion a los ultimos `longaut` caracteres:
+  `Substring(Length - 0)` = cadena vacia.
+
+### Cambio
+
+- `TarjOnlineTouch.h`: `actprisma->LongAuto = def->longaut;` al armar la lista, igual que en las otras
+  pantallas.
+
+### Notas
+
+- La autorizacion completa si llegaba al `PagoDoc` del webapi (se carga antes del recorte), a `dbVerifone.db`
+  y al log de Prisma: solo faltaba en el trans. Los casos previos se pueden completar desde ahi.
+- Requiere compilar posXP con VS2008.
+
+---
+
 ## 2026-11-12 - Medios de pago: una sola mpagos.dbf para todas las cajas (perfil-caja + columna CAJAS)
 
 Cada tipo de caja tenia su propio `mpagos.dbf` (ecommerce y PedidosYa lo reemplazaban por `mpagosecom.dbf` /

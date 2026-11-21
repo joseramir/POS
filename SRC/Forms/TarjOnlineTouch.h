@@ -87,6 +87,7 @@ namespace pos {
 				actprisma->CodTarjetaAlbe = def->Codigo;
 				actprisma->NroComercio = gcnew String(def->NumComercio);
 				actprisma->TipoTarje = def->tipo == 'C' ? 'C' : 'D';
+				actprisma->LongAuto = def->longaut;
 				if (actprisma->CodTarjetaPrisma->Trim() != "")
 					lstTarjPrisma->Add(actprisma);
 
