@@ -749,6 +749,27 @@ private: System::Windows::Forms::Button^  btnDot;
 					if (aux != String::Empty)
 						return aux;
 
+					// Extracash: tope del medio de pago (minextrac / maxextrac de mpagos.dbf), igual que frmCupones.h.
+					// maxextrac en 0 = el medio de pago NO permite extraccion.
+					{
+						ShowTarjeta^ mdatosEx = (ShowTarjeta^) cboTarjetas->SelectedItem;
+						String ^sExtra = txtExtracash->Text->Trim();
+						Decimal lExtra = 0;
+						if (sExtra->Length > 0 && !Decimal::TryParse(sExtra, lExtra))
+							return "Monto de extraccion INVALIDO";
+						if (lExtra < 0)
+							return "Monto de extraccion INVALIDO";
+						if (lExtra > 0)
+						{
+							struct mpag_ *lmpag = (mdatosEx != nullptr) ? BuscarMpag(mdatosEx->CodMpagoAlbe) : NULL;
+							if (lmpag == NULL || lmpag->maxextracc <= 0)
+								return "El medio de pago NO permite extraccion";
+							if (lExtra < Convert::ToDecimal(lmpag->minextracc) || lExtra > Convert::ToDecimal(lmpag->maxextracc))
+								return String::Format("Monto de extraccion INVALIDO. MIN $ = {0}, MAX $ = {1}", lmpag->minextracc, lmpag->maxextracc);
+						}
+						actuTarjVerifonePrisma->ImporteCashBack = lExtra;
+					}
+
 					
 					//param->m_recargo = frecargo;
 					//param->m_credito = this->escredito;

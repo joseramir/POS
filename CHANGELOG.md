@@ -5,6 +5,29 @@ Formato de fecha: AAAA-MM-DD.
 
 ---
 
+## 2026-12-02 - Prisma (Newland serie/DLL), PrismaECR y Clover: tope de extracash por medio de pago
+
+Las pantallas `frmTarjVerifone.h` (Newland), `frmPrismaECR.h` (PrismaECR) y `frmCloverECR.h` (Clover) mandaban a la terminal el extracash
+que tecleaba el cajero sin ningun control (solo `MaxLength = 10` del campo; con credito el campo queda en 0).
+Los campos `minextrac` / `maxextrac` de mpagos.dbf solo los usaban `frmCupones.h` (Posnet) y `TarjOnlineTipre.h`.
+
+### Cambio
+
+- `ValidaLapos()` de las tres pantallas: con extracash > 0 busca el medio de pago de la tarjeta elegida
+  (`BuscarMpag(CodMpagoAlbe)`) y:
+  - `maxextrac` en 0 (o medio no encontrado) -> "El medio de pago NO permite extraccion";
+  - fuera de `minextrac`..`maxextrac` -> "Monto de extraccion INVALIDO. MIN $ = ..., MAX $ = ...";
+  - texto que no es un numero o negativo -> "Monto de extraccion INVALIDO".
+  El valor validado queda en `ImporteCashBack`, que es el que se manda a la terminal.
+
+### Notas
+
+- Antes de desplegar, revisar en mpagos.dbf que los medios de debito que deben permitir extraccion tengan
+  `maxextrac` cargado: con 0 la extraccion queda bloqueada.
+- Requiere compilar posXP con VS2008.
+
+---
+
 ## 2026-12-02 - Precio mayorista: importe del renglon grabado en $1 (IMP='1.') y cobrado de menos
 
 CO24 caja 14, ticket 214156 (01/12/2026 11:42): material 50667 x 3 a $1313.45 quedo en el trans con
