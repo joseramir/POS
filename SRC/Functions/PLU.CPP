@@ -1363,8 +1363,14 @@ void ProcPlu(void *p_, int fwrite)
 	if (!p->anulado)
 		acumPeso += atof(p->yReg) * atof(p->pesoenbalanza);
 
+	//   Registro del PLU en el trans, tomado ANTES de que ProcVendedorMayor grabe el F40 del vendedor
+	//   mayorista (va despues del primer articulo): el DetalleDoc lo necesita en NroReg para que
+	//   AnularItem() encuentre el renglon al anularlo. Con tDbf.Recno() quedaba el recno del F40 y la
+	//   anulacion del primer articulo no llegaba al webapi (CO12 caja 1 ticket 244182, mat. 7228).
+	long recPlu = -1;
 	if(fwrite) {
 		WriteDump(p);
+		recPlu = (long) tDbf.Recno();
 		if (nroVendMay > 0){
 			numRecFunc4 = tDbf.Recno();
 			vendMay.func = DVendMay;
@@ -1467,7 +1473,8 @@ void ProcPlu(void *p_, int fwrite)
 		// Misma fecha y hora del renglon (ver arriba): con el precio mayorista el ticket se rearma en
 		// cada escaneo y todas las lineas quedaban con la hora del ultimo.
 		detaItem->Hora = momento;
-		detaItem->NroReg = tDbf.Recno();
+		// En el reproceso (fwrite = 0) el trans esta parado en el propio renglon.
+		detaItem->NroReg = (recPlu >= 0) ? recPlu : (long) tDbf.Recno();
 		Dump::docActual->Detalle->Add(detaItem);
 	}
 

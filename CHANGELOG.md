@@ -5,6 +5,36 @@ Formato de fecha: AAAA-MM-DD.
 
 ---
 
+## 2026-12-02 - Webapi de ventas: la anulacion del primer articulo con vendedor mayorista no viajaba
+
+CO12 caja 1, ticket 244182 (21/11/2026): el material 7228 x 450 ($809.550) se anulo y en el trans quedo bien
+(`ANULADO=T`, correccion F6 con `POSI=966`), pero viajo al webapi de ventas como NO anulado. Era el primer
+articulo del ticket y llevaba vendedor mayorista.
+
+### Causa
+
+- `ProcPlu` (`PLU.CPP`) graba el articulo y, si hay vendedor mayorista, enseguida el registro F40 del vendedor.
+  Despues arma el `DetalleDoc` con `NroReg = tDbf.Recno()`, que para entonces es el recno del F40 (967) y no
+  el del articulo (966).
+- La pantalla no fallaba porque `WriteTickTmp` usa `numRecFunc4`: el cajero veia la linea bien y la
+  correccion se grababa con `POSI=966`. `ProcCorri` (`CORRI.CPP`) llama `docActual->AnularItem(966)`, que no
+  encuentra ningun item con ese `NroReg` y no marca nada.
+- Solo el primer articulo de un ticket con vendedor mayorista (el F40 se graba una vez). Si el ticket se
+  reprocesaba (reinicio, cambio de precio mayorista) el detalle se rearmaba bien desde el trans.
+
+### Cambio
+
+- `PLU.CPP` (`ProcPlu`): el recno del articulo se guarda justo despues de `WriteDump(p)`, antes del F40, y es
+  el que va a `NroReg`. En el reproceso (sin grabar) sigue `tDbf.Recno()`, que ya es el propio renglon.
+
+### Notas
+
+- Los tickets que ya viajaron asi quedan con el articulo como vendido en el webapi. Se identifican en el
+  trans: tickets con F40 cuyo articulo anterior al F40 tiene `ANULADO=T`.
+- Requiere compilar posXP con VS2008.
+
+---
+
 ## 2026-12-02 - Prisma (Newland serie/DLL), PrismaECR y Clover: tope de extracash por medio de pago
 
 Las pantallas `frmTarjVerifone.h` (Newland), `frmPrismaECR.h` (PrismaECR) y `frmCloverECR.h` (Clover) mandaban a la terminal el extracash
