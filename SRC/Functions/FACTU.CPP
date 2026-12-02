@@ -217,6 +217,72 @@ int PrecioMayor(unsigned long cod)
 //	DispCash(finalCantToDisplay * uPrec, 2);
 //}
 
+//   Reescribe en el renglon ACTUAL del trans (func 4 del articulo) el precio unitario, el importe y el
+//   iva SAP con el nuevo precio mayorista, y actualiza el renglon en pantalla. Lo usan ReprocTransMayor y
+//   MostrarMayorEnPantalla.
+//   IMP-1: todo se arma en buffers LOCALES. Antes el importe pasaba por el global 'msg' entre el sprintf
+//   y el Replace (otros hilos lo escriben) y el iva se calculaba releyendo el importe del trans: CO24
+//   caja 14 ticket 214156 (01/12/2026), mat. 50667 x 3 a $1313.45, quedo con IMP='1.' e IMPIVA=0.17. La
+//   fiscal facturo cantidad x precio unitario y la caja cobro $3939.35 de menos.
+//   IMPMAL: despues de grabar se controla que el importe del trans sea cantidad x precio; si no, se deja
+//   la traza en el log y se vuelve a grabar.
+static void ParchaRenglonMayor(double uPrec, System::Decimal decprec, char *origen)
+{
+	char bCod[20], bCant[20], bIva[8], bVuelto[20], bImp[24], bLeido[24], bUnit[24], bTot[24], tLog[300];
+	long recno = (long) tDbf.Recno();
+
+	bCod[0] = bCant[0] = bIva[0] = '\0';
+	tDbf.Get("cod", bCod);
+	tDbf.Get("cant", bCant);
+	tDbf.Get("iva", bIva);
+
+	// Precio unitario (en centavos).
+	sprintf(bVuelto, "%d", (int)(decprec * 100));
+	tDbf.Replace("vuelto", bVuelto);
+
+	// Importe = cantidad x precio, redondeado a 2 decimales.
+	System::Decimal deccant = System::Convert::ToDecimal(atof(bCant));
+	System::Decimal decimp = System::Decimal::Round(decprec * deccant, 2);
+	double esperado = System::Convert::ToDouble(decimp);
+	sprintf(bImp, "%.3lf", esperado);
+	tDbf.Replace("imp", bImp);
+
+	// IMPMAL: control de lo grabado.
+	bLeido[0] = '\0';
+	tDbf.Get("imp", bLeido);
+	if (fabs(atof(bLeido) - esperado) >= 0.005)
+	{
+		sprintf(tLog, "IMPMAL - %s: recno=%ld cod=%s cant='%s' prec=%.2lf imp esperado='%s' grabado='%s' -> se regraba",
+			origen, recno, bCod, bCant, uPrec, bImp, bLeido);
+		WriteBootLog(tLog);
+		tDbf.Replace("imp", bImp);
+		bLeido[0] = '\0';
+		tDbf.Get("imp", bLeido);
+		if (fabs(atof(bLeido) - esperado) >= 0.005)
+		{
+			sprintf(tLog, "IMPMAL - %s: recno=%ld cod=%s el importe SIGUE MAL despues de regrabar: grabado='%s'",
+				origen, recno, bCod, bLeido);
+			WriteBootLog(tLog);
+		}
+	}
+
+	// Iva SAP sobre el importe calculado (no sobre lo releido del trans).
+	struct DDplu_ paux;
+	memset(&paux, 0, sizeof(paux));
+	strncpy(paux.yReg, bCant, sizeof(paux.yReg) - 1);
+	strncpy(paux.xReg, bImp, sizeof(paux.xReg) - 1);
+	paux.iva = atoi(bIva);
+	paux.apliPerIva = 0;
+	CalcIvaSap(&paux);
+	tDbf.Replace("impiva", paux.impiva);
+
+	// Renglon en pantalla.
+	sprintf(bUnit, "%8.2lf", uPrec);
+	sprintf(bTot, "%9.2lf", uPrec * atof(bCant));
+	if (Dump::cTicket != nullptr)
+		Dump::cTicket->ReimprimeItem((int) recno, gcnew String(bUnit), gcnew String(bTot));
+}
+
 //   Despues de concretada una venta, reprocesa el trans para ver si aplican algunos de los beneficios.
 void ReprocTransMayor(struct DDplu_ *vta, bool anulFlag)
 {
@@ -383,7 +449,7 @@ void ReprocTransMayor(struct DDplu_ *vta, bool anulFlag)
 		WriteBootLog(msg);
 		return;
 	}
-	System::Decimal decprec = 0, decimp = 0, deccant = 0;
+	System::Decimal decprec = 0;
 	decprec = System::Convert::ToDecimal(uPrec);
 
 	// Reprocesa el trans para recalcular los totales y redibujar los renglones.
@@ -399,42 +465,11 @@ void ReprocTransMayor(struct DDplu_ *vta, bool anulFlag)
 		if(!tDbf.Deleted())
 		{
 			// Lee info dsde el trans
-			char _func[10], _cod[20], _anul[5], _cant[20], _dun14[5], _iva[5];
+			char _func[10], _cod[20], _anul[5], _dun14[5];
 			tDbf.Get("func", _func); tDbf.Get("cod", _cod); tDbf.Get("anulado", _anul); tDbf.Get("flag", _dun14);
 			if(atoi(_func) == 4 && atoi(_cod) == vta->cod && _anul[0] != 'T' && _dun14[0] != 'T')
 			{
-				// Trae los campos que faltan.
-				tDbf.Get("cant", _cant);
-
-				// Reemplaza entradas en el trans
-				//sprintf(msg, "%d", (int)(uPrec * 100));
-				sprintf(msg, "%d", (int)(decprec * 100));
-				tDbf.Replace("vuelto", msg);
-				deccant = System::Convert::ToDecimal(atof(_cant));
-				decimp = System::Decimal::Round(decprec * deccant, 2);
-
-				//sprintf(msg, "%.3lf", uPrec * atof(_cant));
-				sprintf(msg, "%.3lf", System::Convert::ToDouble(decimp));
-				tDbf.Replace("imp", msg);				
-
-				struct DDplu_ paux;
-				tDbf.Get("cant", paux.yReg);
-				tDbf.Get("imp", paux.xReg);
-				tDbf.Get("iva", _iva);
-				paux.iva = atoi(_iva);
-				paux.apliPerIva = 0;
-				CalcIvaSap(&paux);
-				tDbf.Replace("impiva", paux.impiva);
-
-				// Reemplaza entradas en el ticket temporario
-				sprintf(msg, "%d", tDbf.Recno());
-				int ndump = atoi(msg);
-				sprintf(msg, "%8.2lf", uPrec);
-				String^ nunit = gcnew String(msg);
-				sprintf(msg, "%9.2lf", uPrec * atof(_cant));
-				String^ ntot = gcnew String(msg);
-				if (Dump::cTicket != nullptr)
-					Dump::cTicket->ReimprimeItem(ndump, nunit, ntot);
+				ParchaRenglonMayor(uPrec, decprec, "ReprocTransMayor");
 			}
 		}
 
@@ -498,7 +533,7 @@ void MostrarMayorEnPantalla(){
 			WriteBootLog(msg);
 			continue;
 		}
-		System::Decimal decprec = 0, decimp = 0, deccant = 0;
+		System::Decimal decprec = 0;
 		decprec = System::Convert::ToDecimal(uPrec);
 
 		for(tDbf.Go(ActualTrans); !tDbf.Eof(); tDbf.Skip(1))
@@ -506,42 +541,11 @@ void MostrarMayorEnPantalla(){
 			if(!tDbf.Deleted())
 			{
 				// Lee info dsde el trans
-				char _func[10], _cod[20], _anul[5], _cant[20], _dun14[5], _iva[5];
+				char _func[10], _cod[20], _anul[5], _dun14[5];
 				tDbf.Get("func", _func); tDbf.Get("cod", _cod); tDbf.Get("anulado", _anul); tDbf.Get("flag", _dun14);
 				if(atoi(_func) == 4 && atoi(_cod) == res->cod && _anul[0] != 'T' && _dun14[0] != 'T')
 				{
-					// Trae los campos que faltan.
-					tDbf.Get("cant", _cant);
-
-					// Reemplaza entradas en el trans
-					//sprintf(msg, "%d", (int)(uPrec * 100));
-					sprintf(msg, "%d", (int)(decprec * 100));
-					tDbf.Replace("vuelto", msg);
-					deccant = System::Convert::ToDecimal(atof(_cant));
-					decimp = System::Decimal::Round(decprec * deccant, 2);
-
-					//sprintf(msg, "%.3lf", uPrec * atof(_cant));
-					sprintf(msg, "%.3lf", System::Convert::ToDouble(decimp));
-					tDbf.Replace("imp", msg);				
-
-					struct DDplu_ paux;
-					tDbf.Get("cant", paux.yReg);
-					tDbf.Get("imp", paux.xReg);
-					tDbf.Get("iva", _iva);
-					paux.iva = atoi(_iva);
-					paux.apliPerIva = 0;
-					CalcIvaSap(&paux);
-					tDbf.Replace("impiva", paux.impiva);
-
-					// Reemplaza entradas en el ticket temporario
-					sprintf(msg, "%d", tDbf.Recno());
-					int ndump = atoi(msg);
-					sprintf(msg, "%8.2lf", uPrec);
-					String^ nunit = gcnew String(msg);
-					sprintf(msg, "%9.2lf", uPrec * atof(_cant));
-					String^ ntot = gcnew String(msg);
-					if (Dump::cTicket != nullptr)
-						Dump::cTicket->ReimprimeItem(ndump, nunit, ntot);
+					ParchaRenglonMayor(uPrec, decprec, "MostrarMayorEnPantalla");
 				}
 				// Reprocesa el renglon.
 				//ReprocActualTran();

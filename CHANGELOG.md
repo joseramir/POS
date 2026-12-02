@@ -5,6 +5,38 @@ Formato de fecha: AAAA-MM-DD.
 
 ---
 
+## 2026-12-02 - Precio mayorista: importe del renglon grabado en $1 (IMP='1.') y cobrado de menos
+
+CO24 caja 14, ticket 214156 (01/12/2026 11:42): material 50667 x 3 a $1313.45 quedo en el trans con
+`IMP='1.'` e `IMPIVA=0.17`; el precio unitario (`VUELTO=131345`) estaba bien. La fiscal arma el item con
+cantidad x precio unitario y facturo $686251.77; el POS suma los IMP y cobro $682312.42 por Visa. La fiscal
+contesto el pago con saldo pendiente 3939.35 y el POS cerro igual: **$3939,35 sin cobrar**. Fue la unica
+linea de las 1063 del trans con IMP distinto de cantidad x precio.
+
+### Causa (probable, no confirmada)
+
+- Fuera del fichado (`store()`, siempre `%12.3lf`), el campo `imp` del trans solo lo escriben
+  `ReprocTransMayor` y `MostrarMayorEnPantalla` (`FACTU.CPP`), y lo hacian con el buffer GLOBAL `msg`
+  entre el `sprintf` y el `tDbf.Replace("imp", msg)`. Despues releian el importe del trans para el iva
+  SAP. Otro hilo escribiendo `msg` en ese momento explica el IMP y el IMPIVA del caso. No se identifico
+  que hilo. El paliativo PRECIO0 no lo cubria: el precio leido era correcto.
+
+### Cambio
+
+- `FACTU.CPP`: funcion nueva `ParchaRenglonMayor()` con la reescritura del renglon (precio unitario,
+  importe, iva SAP y renglon en pantalla) en buffers LOCALES; la usan `ReprocTransMayor` y
+  `MostrarMayorEnPantalla` (antes el bloque estaba duplicado). El iva SAP se calcula sobre el importe
+  calculado, no sobre lo releido del trans, con la estructura auxiliar en cero (`memset`).
+- Traza `IMPMAL` en el log: despues de grabar se relee el importe; si no es cantidad x precio se deja la
+  traza (recno, codigo, cantidad, precio, esperado y grabado), se vuelve a grabar y, si sigue mal, otra traza.
+
+### Notas
+
+- El POS no controla el saldo pendiente que devuelve la fiscal al registrar el pago (queda propuesto).
+- Requiere compilar posXP con VS2008. Despues de desplegar, buscar `IMPMAL` en los log*.pos.
+
+---
+
 ## 2026-11-21 - Autocobro: QR pagado con tarjeta grababa el func 2 sin numero de autorizacion
 
 CO27 caja 11 (autocobro), 20/11: 14 de 42 registros `func = 2` con la autorizacion vacia
