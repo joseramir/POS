@@ -129,7 +129,7 @@ namespace Alberdi.TJOCommon.ComunicaMercadoPago
                             if (TerminoHilo)
                                 salirProcesando = true;
                             itera++;
-                            ActualizaTitulos("Operacion NO Apobada Todavia", "Consultando Operacion, numero consulta = " + itera.ToString());
+                            ActualizaTitulos("Operacion NO Aprobada Todavia", "Consultando Operacion, numero consulta = " + itera.ToString());
                             rtaCons = null;
                             //Agrego validacion para al minuto salga de intentar con el webhook y consulte en MercadoPago
                             if (itera == 60)
@@ -164,7 +164,7 @@ namespace Alberdi.TJOCommon.ComunicaMercadoPago
                         //        if (TerminoHilo)
                         //            salirProcesando = true;
                         //        itera++;
-                        //        ActualizaTitulos("Operacion NO Apobada Todavia", "Consultando Operacion MercadoPago, numero consulta = " + itera.ToString());
+                        //        ActualizaTitulos("Operacion NO Aprobada Todavia", "Consultando Operacion MercadoPago, numero consulta = " + itera.ToString());
                         //        rtaCons = null;
                         //        //Agrego validacion para al minuto salga de intentar con el webhook y consulte en MercadoPago
                         //        if (itera == 120)

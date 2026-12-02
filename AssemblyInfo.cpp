@@ -32,7 +32,7 @@ using namespace System::Security::Permissions;
 // Puede especificar todos los valores o usar los valores predeterminados de número de versión de compilación y de revisión
 // mediante el asterisco ('*'), como se muestra a continuación:
 
-[assembly:AssemblyVersionAttribute("3.0.4573")];
+[assembly:AssemblyVersionAttribute("3.0.4598")];
 
 [assembly:ComVisible(false)];
 

@@ -219,7 +219,7 @@ namespace Alberdi.TJOCommon.PrismaECR
                             }
                             else
                             {
-                                ActualizaTitulos("Operacion NO Apobada Todavia", "Consultando Operacion, numero consulta = " + itera.ToString());
+                                ActualizaTitulos("Operacion NO Aprobada Todavia", "Consultando Operacion, numero consulta = " + itera.ToString());
                                 // Con 60 iteraciones son aprox 2 minutos (o ESC del cajero): se intenta cancelar
                                 bool porTiempo = (itera >= MAX_INTENTOS);
                                 if (porTiempo || pedidoCancelarPago)
