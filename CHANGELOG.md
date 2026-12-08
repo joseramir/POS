@@ -5,6 +5,36 @@ Formato de fecha: AAAA-MM-DD.
 
 ---
 
+## 2026-12-08 - Voucher de PedidosYa: la tecla de vendedor mayorista lo apagaba hasta reiniciar
+
+CO09 caja 9 (caja PedidosYa, perfil PY), 08/12/2026: de 12 pagos con el medio 29 (Pago Online PY) el voucher
+`[voucher6]` (`@NUMPEDECOMM@`) salio en 9. Faltaron los tickets 109725, 109726 y 109727 (11:44 a 12:02), todos
+con numero de pedido en el trans. Antes, a las 11:20 y 11:26, el cajero pulso la tecla 117 (F6), que en
+`comodin.def` es `VENDMAY` (funcion 38, `IngVendedorMayor`), y salio con Esc. Despues del reinicio de las
+12:55 el voucher volvio a salir.
+
+### Causa
+
+- El voucher de ecommerce/PedidosYa no depende del campo `VOUCHER` de mpagos.dbf: lo apila el cierre del
+  ticket (`DUMP.CPP`) si `(EsEcommerce || janisEcom) && NumPedEcommerce > 0 && !IngNroVdor`.
+- `IngNroVdor` es la opcion `ing-vendedor` del ini y se lee solo al arrancar. `IngVendedorMayor`
+  (`VendedorMayor.cpp`) la ponia en `true` antes de abrir el dialogo, aun si se cancelaba, y nada la volvia
+  a `false`: desde ese momento ningun ticket imprimia el voucher hasta reiniciar el POS.
+- Preexistente (desde el commit inicial).
+
+### Cambio
+
+- `VendedorMayor.cpp` (`IngVendedorMayor`): ya no toca `IngNroVdor`. El vendedor sigue viajando por
+  `nroVendMay`, que se limpia en cada ticket.
+
+### Notas
+
+- `IngNroVdor` solo se usa en esa condicion: el cambio solo se nota en cajas con `ecommerce` o `janisEcom`
+  que tengan la tecla `VENDMAY` y la usen; ahora imprimen el voucher siempre. Para una caja que no deba
+  imprimirlo sigue valiendo `ing-vendedor=si` en el ini.
+
+---
+
 ## 2026-12-02 - Webapi de ventas: la anulacion del primer articulo con vendedor mayorista no viajaba
 
 CO12 caja 1, ticket 244182 (21/11/2026): el material 7228 x 450 ($809.550) se anulo y en el trans quedo bien

@@ -9,7 +9,9 @@ void IngVendedorMayor(int cual){
 
 	if (ckaNro > 0){
 		if(inOper == 0){
-			IngNroVdor = true;
+			//   No se toca IngNroVdor: es la opcion 'ing-vendedor' del ini y no se resetea por ticket.
+			//   Ponerla en true aca apagaba el voucher de ecommerce/PedidosYa (DUMP.CPP, nrovou-ecomm)
+			//   de todos los tickets siguientes hasta reiniciar el POS, aun saliendo con Esc.
 			frmIngVendMayor ^fvendmayor = gcnew frmIngVendMayor();
 			if (fvendmayor->ShowDialog() == System::Windows::Forms::DialogResult::OK){		
 				//vendMay.func = DVendMay;
