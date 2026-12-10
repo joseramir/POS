@@ -294,8 +294,8 @@ extern bool imprimioPerIva;
 extern double gTotalPercepIva;
 
 
-extern double tresSinInteres;
-extern double seisSinInteres;
+extern int cuotaSinInteres;
+extern double montoSinInteres;
 
 //Agregado para Regimen Transparencia Fiscal
 extern double AcumIVA;

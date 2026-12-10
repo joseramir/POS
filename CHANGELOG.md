@@ -5,6 +5,34 @@ Formato de fecha: AAAA-MM-DD.
 
 ---
 
+## 2026-12-10 - Promo CUOTA_SININT: cuota 3 sin interés solo si el ticket entero es de la promoción
+
+La acción `CUOTA_SININT(monto, cuota)` de `promo.ini` (promo de 3 cuotas sin interés para las tarjetas 2
+Mastercard y 7 Visa de `tjonline.dbf`) solo aceptaba las cuotas 13 y 16: con `CUOTA_SININT(VTA,6)`, como está
+la promo 279, no hacía nada. Cuando aplicaba, los formularios de tarjeta (`frmTarjVerifone.h`,
+`frmPrismaECR.h`, `frmCloverECR.h`, `frmTarjSmartPointMp.h` y `PagoDatosTarj.h`) sacaban el recargo si el pago no superaba el
+monto de la lista. Tenían tres problemas:
+
+- Con un ticket mezclado (artículos de la lista y otros) también le sacaba el interés a lo que no estaba en la promo.
+- Si el pago superaba el monto, el recargo se cobraba sobre todo lo que faltaba pagar del ticket, no sobre el
+  excedente.
+- El monto no se descontaba al usarlo: varios pagos chicos salían todos sin interés.
+
+La premisa comercial es que los materiales de la promo van en un ticket aparte. Ahora:
+
+- `CUOTA_SININT` acepta cualquier cuota (la promo usa la 3) y solo se carga si el monto de la lista cubre el
+  total de los artículos del ticket (cantidad x `VUELTO`/100, sin anulados ni renglones en negativo). Si hay
+  algún artículo fuera de la lista, no se aplica a nadie. Deja en el log una línea `CUOTASININT - aplica ...`
+  o `CUOTASININT - NO aplica ...` con los dos importes.
+- En los formularios, una tarjeta 2 o 7 en esa cuota va con recargo 0 (el ticket entero es de la promo). Se
+  agregó también a `TarjOnlineTouch.h`, que no lo tenía.
+- Las globales `tresSinInteres`/`seisSinInteres` pasan a ser `cuotaSinInteres`/`montoSinInteres`.
+
+Configuración: la promo tiene que decir `CUOTA_SININT(VTA,3)`; en `cuotar.dbf` la cuota 3 de las tarjetas 2 y 7
+debe mantener su recargo normal (lo saca el POS cuando aplica la promo).
+
+---
+
 ## 2026-12-08 - Voucher de PedidosYa: la tecla de vendedor mayorista lo apagaba hasta reiniciar
 
 CO09 caja 9 (caja PedidosYa, perfil PY), 08/12/2026: de 12 pagos con el medio 29 (Pago Online PY) el voucher

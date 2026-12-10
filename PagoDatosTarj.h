@@ -1232,15 +1232,9 @@ private: System::Void txtNroTarjeta_Validating(System::Object^  sender, System::
 				else
 				{
 					Decimal rec = Decimal(cuo->Porcen / 100 * uMonto);
-					if ((def->Codigo == 2 || def->Codigo == 7) 
-						&&((cuo->Cuota == 13 && tresSinInteres > 0) || (cuo->Cuota == 16 && seisSinInteres > 0)))
-					{
-						double resta = System::Convert::ToDouble(this->faltante);
-						if (uMonto <= tresSinInteres || uMonto <= seisSinInteres)
-							rec = 0;
-						else 						
-							rec = Decimal(cuo->Porcen / 100 * resta);						
-					}
+					// Promo CUOTA_SININT: solo se carga si el ticket entero es de la promocion (F_CuotaSinInteres)
+					if ((def->Codigo == 2 || def->Codigo == 7) && cuotaSinInteres > 0 && cuo->Cuota == cuotaSinInteres)
+						rec = 0;
 
 					Decimal cajaDescto = 0;
 					

@@ -2917,8 +2917,8 @@ void ResetPOSAcum()
 	actMarcaCli = 0;
 	acumSaldoPromo = 0;
 
-	tresSinInteres = 0;
-	seisSinInteres = 0;
+	cuotaSinInteres = 0;
+	montoSinInteres = 0;
 	
 	codcolsel = 0;//codigo colegio seleccionado
 	

@@ -861,23 +861,59 @@ ValuePtr F_DescTotalIva2(ValuePtr *args)
 	return args[0];
 }
 
-// Accion que permite restar un monto fijo
+// Suma cantidad x precio unitario (VUELTO / 100, la misma base que VENTA_LISTA) de los articulos
+// vendidos en el ticket actual. No cuenta anulados ni renglones con cantidad o precio <= 0 (descuentos),
+// para que un descuento no tape el importe de un articulo que no participa.
+static double TotalArticulosTicket()
+{
+	char msg[100];
+	double total = 0;
+	GCStatic::AddLockToTrans("TotalArticulosTicket");
+	for(tDbf.Go(ActualTrans); !tDbf.Eof(); tDbf.Skip(1))
+	{
+		tDbf.Get("func", msg);
+		int func = atoi(msg);
+		tDbf.Get("anulado", msg);
+		if(!tDbf.Deleted() && msg[0] != 'T' && func == 4)
+		{
+			tDbf.Get("cant", msg);
+			double uCant = atof(msg);
+			tDbf.Get("vuelto", msg);
+			double uPrecio = atof(msg) / 100;
+			if (uCant > 0 && uPrecio > 0)
+				total += uCant * uPrecio;
+		}
+	}
+	GCStatic::ReleaseLockFromTrans("TotalArticulosTicket");
+	return total;
+}
+
+// Accion CUOTA_SININT(monto, cuota): en esa cuota las tarjetas 2 y 7 no llevan recargo financiero
+// (lo aplican los formularios de tarjeta). La promocion va en un ticket aparte: si el ticket trae
+// algun articulo que no participa, el monto de la lista no cubre el total de los articulos y la
+// cuota sin interes NO se aplica a nadie. Antes solo se aceptaban las cuotas 13 y 16, y con un
+// ticket mezclado se le sacaba el interes tambien a lo que no estaba en la promocion.
 ValuePtr F_CuotaSinInteres(ValuePtr args[])
 {
 	// Obtiene los parametro de la funcion.
-	
 	double monto = args[0]->ValueDouble();
-	double nrocuota = args[1]->ValueDouble();
-	
+	int nrocuota = args[1]->ValueInteger();
+
 	delete args[1];
 
-	//tresSinInteres = 0;
-	//seisSinInteres = 0;
-
-	if (nrocuota == 13)
-		tresSinInteres = monto;
-	else if (nrocuota == 16)
-		seisSinInteres = monto;
+	double totalArts = TotalArticulosTicket();
+	char tlog[200];
+	if (nrocuota > 0 && monto >= 0.01 && monto >= totalArts - 0.01)
+	{
+		cuotaSinInteres = nrocuota;
+		montoSinInteres = monto;
+		sprintf(tlog, "CUOTASININT - aplica cuota %d sin interes (tarjetas 2 y 7): lista $%.2lf, articulos del ticket $%.2lf",
+			nrocuota, monto, totalArts);
+	}
+	else
+		sprintf(tlog, "CUOTASININT - NO aplica cuota %d: lista $%.2lf, articulos del ticket $%.2lf (hay articulos fuera de la promo)",
+			nrocuota, monto, totalArts);
+	WriteBootLog(tlog);
 
 	args[0]->SetType('B');
 	args[0]->_intValue = 1;

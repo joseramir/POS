@@ -263,8 +263,9 @@ bool bApliPerIva = false;
 bool imprimioPerIva = false;
 double gTotalPercepIva = 0;
 
-double tresSinInteres = 0;
-double seisSinInteres = 0;
+// Promo CUOTA_SININT (ver F_CuotaSinInteres): cuota sin recargo financiero en las tarjetas 2 y 7
+int cuotaSinInteres = 0;
+double montoSinInteres = 0;
 
 //Agregado para Regimen Transparencia Fiscal
 double AcumIVA = 0;

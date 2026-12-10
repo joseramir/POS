@@ -368,8 +368,8 @@ void CalcularPromosAntesMP()
 	double desctoPrevio = xTotal.VerDescuentoDouble();
 	xTotal.ClearDescuento();
 	simDesctoAcum = 0;
-	tresSinInteres = 0;
-	seisSinInteres = 0;
+	cuotaSinInteres = 0;
+	montoSinInteres = 0;
 	/*double tkpiibb = xTotal.VerRecargo(10002).ToDouble();
 		xTotal.AddRecargo(10002, BDecimal::BDecimal(0));*/
 	//   Un articulo con precio puntualizado (campo 'seq' del mplu, ver ProcPlu) ya viene con un

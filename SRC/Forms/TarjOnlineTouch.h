@@ -1022,6 +1022,9 @@ private: System::Void cboPlan_SelectedIndexChanged(System::Object^  sender, Syst
 					 else
 					 {
 						 Decimal rec = Decimal(cuo->Porcen / 100 * uMonto);					
+						 // Promo CUOTA_SININT: solo se carga si el ticket entero es de la promocion (F_CuotaSinInteres)
+						 if ((def->Codigo == 2 || def->Codigo == 7) && cuotaSinInteres > 0 && cuo->Cuota == cuotaSinInteres)
+						 	rec = 0;
 						 Decimal cajaDescto = 0;					
 						 if(actPromoMp != nullptr)
 						 {
