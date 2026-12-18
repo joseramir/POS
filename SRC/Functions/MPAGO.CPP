@@ -2234,6 +2234,15 @@ void mpago_(int cual, TarjInfo *info)
 		if(!CompleteCC(p, importe)) return;
 	 }
 
+	 //   Uber Eats: el ID se pide al fichar el primer articulo, pero si la caja se reinicio antes
+	 //   de cobrar se perdio (el func 4 no tiene donde guardarlo). Al cobrar con el medio de Uber
+	 //   Eats sin ID se pide aca; ProcMpag lo graba en NUMERO del func 2.
+	 if(UberEats && !IngNroVdor && p->nro == MedioUberEats && NumPedUber[0] == 0 && NumPedEcommerce <= 0)
+	 {
+		 if(!PedirIdUberEats())
+			 WriteBootLog("AVISO - UBEREATS - Cobro con el medio de Uber Eats sin ID de pedido");
+	 }
+
 	 // Pide los datos adionales, segun que medio de cobro se trate.
 	 // c_nombre[0] = c_numero[0] = c_fecha[0] = c_dni[0] = 
      // c_direcc[0] = c_telef[0] = c_cod[0] = fmtCard[0] = 0;
@@ -3023,6 +3032,28 @@ void ProcMpag(void *mpg_, int fwrite)
 	 WriteBootLog("AVISO - Entrando a ProcMpag");
 	 try
 	 {		 
+		 //   Uber Eats: el func 2 del medio de Uber Eats lleva el ID del pedido en NUMERO (texto).
+		 //   Al reprocesar el dump tras un reinicio, de ahi se recupera.
+		 //   Sin ID, NUMERO se graba vacio: mpago_ copia ahi la global c_numero, que con un cliente
+		 //   elegido arrastra su CUIT/DNI (los datos del cliente ya van en el func 2 medio 9999), y al
+		 //   reprocesar ese numero se tomaria como ID de Uber.
+		 //   El voucher es el del campo VOUCHER del medio en mpagos.dbf: lo apila PrintMpag()
+		 //   (mas abajo, en vivo) en ese momento, asi que @NUMPEDUBER@ se carga aca, antes. Se carga
+		 //   siempre -vacia si no hay ID- para no arrastrar el ID del ticket anterior.
+		 if(mpg->func == DMpag && mpg->nro == MedioUberEats)
+		 {
+			 if(fwrite)
+				 STRCPY(mpg->numero, NumPedUber);
+			 else if(!fwrite && mpg->numero[0] != 0)
+			 {
+				 strncpy(NumPedUber, mpg->numero, sizeof(NumPedUber) - 1);
+				 NumPedUber[sizeof(NumPedUber) - 1] = 0;
+				 Trim(NumPedUber);
+			 }
+			 VoucherVar("@NUMPEDUBER@", NumPedUber);
+			 sprintf(msg, "UBEREATS - Pago medio %d del pedido '%s'", mpg->nro, NumPedUber);
+			 WriteBootLog(msg);
+		 }
 		 if(fwrite) WriteDump(mpg);
 #ifdef FACTSQL
 		 if (numsecuencia > 0 && fwrite)

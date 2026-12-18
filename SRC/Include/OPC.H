@@ -190,6 +190,12 @@ extern bool EsEcommerce;
 extern long long NumPedEcommerce;
 extern int NroVoucherEcommerce;
 
+//para Uber Eats (ver VARIAB.CPP y PLU.CPP)
+extern bool UberEats;
+extern char NumPedUber[11];
+extern int MedioUberEats;
+bool PedirIdUberEats(void);
+
 //Para Acumular los descuentos de Acciones Promocionales
 extern double AcumDesctoPromo;
 

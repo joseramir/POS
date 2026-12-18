@@ -5,6 +5,35 @@ Formato de fecha: AAAA-MM-DD.
 
 ---
 
+## 2026-12-18 - Uber Eats en las cajas de PedidosYa: ID de pedido alfanumérico, medio 50 y voucher
+
+Las tiendas que abren en Uber Eats usan las mismas cajas que PedidosYa (mismos precios, promociones y
+operatoria). El nro de pedido de PedidosYa es numérico: se pide al fichar el primer artículo
+(`frmIngNumPedido`, solo dígitos), viaja en `NumPedEcommerce` y queda en la columna `FECHA_Z` de los func 4
+y func 2 del trans. El ID de Uber Eats es alfanumérico y no entra en ese campo.
+
+- Nueva clave `ubereats=si` en [gral] (activa también `ecommerce`). Al fichar el primer artículo el cajero
+  elige **PedidosYa** o **Uber Eats**. PedidosYa sigue igual que antes; Uber Eats pide el ID con letras y
+  números (hasta 10, en mayúsculas) y lo guarda en la nueva global `NumPedUber`. `FECHA_Z` queda en 0 para
+  Uber, así no se mezcla con los nros de PedidosYa. Sin `ubereats` la caja funciona como hasta ahora.
+- El func 2 del medio de Uber Eats (`mpago-ubereats`, por defecto 50) lleva el ID en la columna `NUMERO`
+  (`ProcMpag`). Al reprocesar el dump tras un reinicio, el ID se recupera de ahí.
+  Sin ID, `NUMERO` se graba vacío: antes arrastraba la global `c_numero`, que con un cliente elegido trae
+  su CUIT/DNI (ya grabado en el func 2 medio 9999), y al reprocesar se habría tomado como ID de Uber.
+- El func 4 no tiene dónde guardar el ID: si la caja se reinicia antes de cobrar, se vuelve a preguntar
+  la plataforma en el próximo artículo, o el ID al cobrar con el medio de Uber Eats. Si el cajero no lo
+  ingresa, queda `AVISO - UBEREATS - Cobro con el medio de Uber Eats sin ID de pedido` en el log.
+- El voucher es el del campo `VOUCHER` del medio 50 en `mpagos.dbf` (7): lo imprime `PrintMpag()` al
+  registrar el pago. La nueva variable `@NUMPEDUBER@` se carga en `ProcMpag`, antes, y siempre (vacía si no
+  hay ID) para no arrastrar el ID del ticket anterior. En el log quedan `UBEREATS - ID de pedido: ...` y
+  `UBEREATS - Pago medio 50 del pedido '...'`.
+- Configuración por caja: `ubereats=si` en [gral], el `[voucher7]` de Uber Eats en `mensajes.ini` y el
+  medio 50 en `mpagos.dbf` con el perfil de la caja en `CAJAS`. Ojo: el 7 es también el voucher de
+  MercadoPago aprobado (`voucher-devmerpago` - 1) en los `mensajes.ini` que lo tienen.
+
+Archivos: `Forms/frmIngNumPedido.h`, `Functions/PLU.CPP`, `Functions/MPAGO.CPP`, `Kernel/DUMP.CPP`,
+`Kernel/OPC.CPP`, `Functions/VARIAB.CPP`, `Include/OPC.H`.
+
 ## 2026-12-10 - Promo CUOTA_SININT: cuota 3 sin interés solo si el ticket entero es de la promoción
 
 La acción `CUOTA_SININT(monto, cuota)` de `promo.ini` (promo de 3 cuotas sin interés para las tarjetas 2

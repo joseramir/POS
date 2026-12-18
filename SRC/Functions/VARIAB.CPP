@@ -167,6 +167,12 @@ bool EsEcommerce;
 long long NumPedEcommerce;
 int NroVoucherEcommerce;
 
+//para Uber Eats ('ubereats' en [gral]): la caja de PedidosYa atiende tambien pedidos de Uber Eats.
+//El ID de Uber es alfanumerico y no entra en NumPedEcommerce (FECHA_Z numerico del trans).
+bool UberEats;
+char NumPedUber[11];
+int MedioUberEats;
+
 //Para Acumular los descuentos de Acciones Promocionales
 double AcumDesctoPromo;
 

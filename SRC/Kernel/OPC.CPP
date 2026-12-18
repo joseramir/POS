@@ -247,6 +247,11 @@ int LoadOpc()
 		if (IngNroVdor)
 			EsEcommerce = true;
 		NroVoucherEcommerce		= (int)      ExtractIniLong(GRAL, "nrovou-ecomm", 6);
+		//   Uber Eats: al fichar el primer articulo el cajero elige PedidosYa o Uber Eats.
+		UberEats				=			 ExtractIniSiNo(GRAL, "ubereats", 0);
+		MedioUberEats			= (int)      ExtractIniLong(GRAL, "mpago-ubereats", 50);
+		if (UberEats)
+			EsEcommerce = true;
 
 		MinimoTissh		= (double)	 ExtractIniLong(GRAL, "minimo-tissh", 48750);
 		MinimoTissh /=100;

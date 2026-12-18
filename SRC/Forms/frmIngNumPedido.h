@@ -26,14 +26,31 @@ namespace pos {
 
 		frmIngNumPedido(bool paramIngNroVdor)
 		{
+			Inicializar(paramIngNroVdor, false);
+		}
+
+		//   alfanumerico = true: ID de pedido de Uber Eats (letras y numeros, hasta 10, en mayusculas).
+		frmIngNumPedido(bool paramIngNroVdor, bool alfanumerico)
+		{
+			Inicializar(paramIngNroVdor, alfanumerico);
+		}
+
+	private:
+		bool soloNumeros;
+
+		void Inicializar(bool paramIngNroVdor, bool alfanumerico)
+		{
 			InitializeComponent();
-			//
-			//TODO: Add the constructor code here
-			//
 			NumPedido = "";
+			soloNumeros = !alfanumerico;
 			if(paramIngNroVdor){
 				this->Titulo->Text = "Ingresar numero de Vendedor";
 				this->txtNroPedido->MaxLength = 3;
+			}
+			else if(alfanumerico){
+				this->Titulo->Text = "Ingresar ID de Pedido Uber Eats";
+				this->txtNroPedido->MaxLength = 10;
+				this->txtNroPedido->CharacterCasing = System::Windows::Forms::CharacterCasing::Upper;
 			}
 			this->txtNroPedido->KeyPress += gcnew System::Windows::Forms::KeyPressEventHandler(this, &frmIngNumPedido::txtSoloNumeros_KeyPress);
 			TabControls->Add(txtNroPedido);
@@ -194,7 +211,8 @@ namespace pos {
 		{
 			if (Char::IsLetter(e->KeyChar))
 			{
-				e->Handled = true;
+				// Letras solo en el ID de Uber Eats, y solo las del ASCII (sin acentos ni enie).
+				e->Handled = soloNumeros || (int)e->KeyChar > 127;
 			}
 			else if (Char::IsDigit(e->KeyChar))
 			{

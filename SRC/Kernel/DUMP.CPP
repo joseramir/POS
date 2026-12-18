@@ -2910,6 +2910,7 @@ void ResetPOSAcum()
 	baplitissh = false;
 	elige_pasar = false;
 	NumPedEcommerce = 0;
+	NumPedUber[0] = 0;
 	AcumDesctoPromo = 0;
 	EsRI = false;
 	numRecFunc4 = 0;

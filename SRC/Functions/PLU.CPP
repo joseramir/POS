@@ -659,12 +659,33 @@ void plu_(int cual)
 		return;
 	}
 
-	if (EsEcommerce && NumPedEcommerce <= 0)
+	//   Con 'ubereats' la caja atiende las dos plataformas: el cajero elige cual antes de ingresar
+	//   el pedido. Una vez definido (de cualquiera de las dos) no se vuelve a preguntar en el ticket.
+	if (EsEcommerce && NumPedEcommerce <= 0 && NumPedUber[0] == 0)
 	{
-		frmIngNumPedido ^fnumpedido = gcnew frmIngNumPedido(false);
-		fnumpedido->ShowDialog();
-		NumPedEcommerce = fnumpedido->NumPedido == "" ? 0 : System::Convert::ToInt64(fnumpedido->NumPedido);
-		delete fnumpedido;
+		//   Choose::Anima() numera las opciones desde 2 (la primera es 2, ver CORRI.CPP) y da 0 con Esc.
+		const int OPC_PEDIDOSYA = 2, OPC_UBEREATS = 3;
+		int plataforma = OPC_PEDIDOSYA;
+		if (UberEats && !IngNroVdor)
+		{
+			Choose *chs = new Choose(" Plataforma del pedido ", "ESC=Cancela", 1, 1, CHOOSE_ALIGN_CENTER, NULL);
+			chs->Add("PedidosYa");
+			chs->Add("Uber Eats");
+			plataforma = chs->Anima();
+			delete chs;
+			sprintf(msg, "UBEREATS - Plataforma elegida: %d (%s)", plataforma,
+				plataforma == OPC_PEDIDOSYA ? "PedidosYa" : plataforma == OPC_UBEREATS ? "Uber Eats" : "ninguna");
+			WriteBootLog(msg);
+		}
+		if (plataforma == OPC_UBEREATS)
+			PedirIdUberEats();
+		else if (plataforma == OPC_PEDIDOSYA)
+		{
+			frmIngNumPedido ^fnumpedido = gcnew frmIngNumPedido(false);
+			fnumpedido->ShowDialog();
+			NumPedEcommerce = fnumpedido->NumPedido == "" ? 0 : System::Convert::ToInt64(fnumpedido->NumPedido);
+			delete fnumpedido;
+		}
 	}
 
 	//   Los articulos de 'superv-arts' necesitan el supervisor logueado. Se toma ANTES del
@@ -2251,3 +2272,23 @@ int ChkSpecialScan()
 	return 0;
 }
 
+//   Pide el ID del pedido de Uber Eats (letras y numeros, hasta 10, en mayusculas) y lo deja en
+//   NumPedUber. Se llama al fichar el primer articulo y, si la caja se reinicio antes de cobrar
+//   (el func 4 no tiene donde guardar el ID), al cobrar con el medio de Uber Eats (MPAGO.CPP).
+//   Devuelve false si el cajero no ingreso nada.
+bool PedirIdUberEats(void)
+{
+	frmIngNumPedido ^fnumpedido = gcnew frmIngNumPedido(false, true);
+	fnumpedido->ShowDialog();
+	System::String ^id = fnumpedido->NumPedido;
+	if (id == nullptr)
+		id = System::String::Empty;
+	id = id->Trim()->ToUpper();
+	delete fnumpedido;
+	if (id->Length == 0)
+		return false;
+	Strings::StringToChar(id, NumPedUber, sizeof(NumPedUber));
+	sprintf(msg, "UBEREATS - ID de pedido: %s", NumPedUber);
+	WriteBootLog(msg);
+	return true;
+}
