@@ -958,8 +958,10 @@ void plu_(int cual)
 		//Obtiene el numero de pedido/seq, este dato solo viene cuando es precio puntual enviado por sistema
 		dbplu.Get("seq", msg);
 		dplu.precpuntual = atol(msg);		
-		if (NumPedEcommerce > 0)
-			dplu.ppuntual = NumPedEcommerce;
+		//   Se asigna SIEMPRE: dplu es global y, si solo se pisaba con pedido, arrastraba el nro
+		//   de PedidosYa del ticket anterior a un ticket sin pedido (Uber Eats, o Esc en el nro);
+		//   ProcPlu lo tomaba como NumPedEcommerce y salia el voucher de PedidosYa (CO24 caja 18).
+		dplu.ppuntual = (NumPedEcommerce > 0) ? NumPedEcommerce : 0;
 
 		//  Agrega a la estructura dplu la info sobre codigos DUN14
 		dplu.uni = 1;

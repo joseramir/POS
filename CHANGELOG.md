@@ -5,6 +5,23 @@ Formato de fecha: AAAA-MM-DD.
 
 ---
 
+## 2026-12-19 - Uber Eats: el voucher de PedidosYa del ticket anterior salía en el pedido de Uber, y el medio es el 51
+
+CO24 caja 18, ticket 204565 (pedido Uber 3396E, 11:17): salieron dos vouchers, el de Uber Eats sin el ID y
+uno de PedidosYa con el nro 2420616683 del ticket anterior (204564, PedidosYa).
+
+- PedidosYa del ticket anterior: al fichar, `dplu.ppuntual` solo se asignaba si había nro de PedidosYa.
+  `dplu` es global y conservaba el nro del ticket anterior; `ProcPlu` lo copiaba a `NumPedEcommerce`, el
+  ticket de Uber quedaba como pedido de PedidosYa (columna `FECHA_Z` de sus func 4 y func 2) y al cierre
+  salía el voucher `nrovou-ecomm`. Pasaba también en las cajas PedidosYa si el cajero cancelaba con Esc
+  el nro de pedido. Ahora se asigna siempre: 0 si el ticket no tiene pedido de PedidosYa.
+- ID de Uber vacío: en `mpagos.dbf` el medio de Uber Eats es el **51** y la caja esperaba el 50
+  (`mpago-ubereats` por defecto). El pago no se reconocía como de Uber: no se grababa el ID en `NUMERO` del
+  func 2 ni se cargaba `@NUMPEDUBER@`. El valor por defecto de `mpago-ubereats` pasa a 51.
+- Configuración: en el `[voucher9]` de `mensajes.ini` sacar el `$ ` antes de `@MONTO_PAGO@` (ya trae el signo).
+
+Archivos: `Functions/PLU.CPP`, `Kernel/OPC.CPP`.
+
 ## 2026-12-18 - Uber Eats en las cajas de PedidosYa: ID de pedido alfanumérico, medio 50 y voucher
 
 Las tiendas que abren en Uber Eats usan las mismas cajas que PedidosYa (mismos precios, promociones y
