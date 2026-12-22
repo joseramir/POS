@@ -5,6 +5,38 @@ Formato de fecha: AAAA-MM-DD.
 
 ---
 
+## 2026-12-22 - Cliente con varias reparticiones: la promo de la reparticion elegida no descontaba
+
+Caso real (caja de prueba): un cliente con las reparticiones 8 y 17, factura B 132. El cajero eligio
+la 8 en el combo y la promo de la 8 (`promo11`, `marcacli = 8`, `DESC_TOTIVACC`) no hizo el descuento. En el
+log: `reparticion: 17` -> `Reparticion elegida por el cajero: 8` -> otra vez `reparticion: 17` ->
+`Saldo Promo del cliente 0.00`. En el trans el registro 9999 quedo con la 8.
+
+### Causa
+
+`ForceCC()` (`MPAGO.CPP`) graba en el registro 9999 la reparticion elegida, pero antes `ProcCCOnln()`
+revalida la cuenta con `vCCcod()`, que siempre deja en `Dump::actCliente` la fila de la 17 (preseleccion de
+`caa3581`). `ProcMpag` devolvia `ClienteBenef` a la 8, asi que la promo entraba, pero `F_DescTotalIva2` lee
+el saldo con `LeeSaldoPromoCli(cod, actCliente->Repa)`: el de la 17, en 0 -> descuento 0. Con la fila de la
+17 quedaban tambien el consumo que se descuenta al cerrar (`ActualizaConsumoCli`) y la descripcion de la
+reparticion que va al webapi. Al reprocesar el dump pasaba lo mismo.
+
+### Cambio
+
+- `ProcMpag`, registro 9999: si la fila activa no es la reparticion del registro y la lista de
+  reparticiones del cliente (`Dump::repasCliente`) la tiene, pasa a esa fila y llama a `LeeCCDatos()`
+  antes de copiar los datos del registro (que siguen mandando). Traza:
+  `CLIENTE - Reparticion del registro: <repa> (la fila activa era la <repa>)`.
+- No cambia la preseleccion de la 17 en el dialogo ni nada para clientes con una sola reparticion.
+
+### Validar
+
+- Cliente 8+17 eligiendo la 8: la traza nueva, `Saldo Promo del cliente` con el saldo de la 8 y el
+  descuento de la promo. Eligiendo la 17: sin traza, igual que antes.
+- Confirmar que el cliente tenga saldo de caja en la 8 (`spGetClienteRepas <codigo>`).
+
+---
+
 ## 2026-12-19 - Uber Eats: el voucher de PedidosYa del ticket anterior salía en el pedido de Uber, y el medio es el 51
 
 CO24 caja 18, ticket 204565 (pedido Uber 3396E, 11:17): salieron dos vouchers, el de Uber Eats sin el ID y

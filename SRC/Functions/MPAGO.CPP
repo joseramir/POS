@@ -3100,6 +3100,31 @@ void ProcMpag(void *mpg_, int fwrite)
 
 		 if(mpg->nro == 9999)
 		 {
+			//   Cliente con varias reparticiones (combo de MpagCliente): ForceCC() graba en el registro
+			//   la que eligio el cajero, pero antes ProcCCOnln() revalida la cuenta con vCCcod(), que
+			//   vuelve a dejar en Dump::actCliente la fila de la 17. ClienteBenef se corregia aca abajo,
+			//   pero lo que se lee de la fila quedaba con la 17: el saldo de caja de la promo
+			//   (LeeSaldoConsumo -> la promo de la repa elegida no descontaba), el consumo que se
+			//   descuenta al cerrar y la descripcion de la reparticion del webapi. Se vuelve a la fila
+			//   del registro ANTES de copiar sus datos, que siguen mandando sobre los de SQL. Vale en
+			//   vivo y al reprocesar el dump (ProcCCOnln tambien corre antes del 9999).
+			if (Dump::actCliente != nullptr && Dump::repasCliente != nullptr &&
+				Dump::actCliente->Repa != mpg->reparticion)
+			{
+				for (int irepa = 0; irepa < Dump::repasCliente->Count; irepa++)
+				{
+					if (Dump::repasCliente[irepa]->Repa == mpg->reparticion)
+					{
+						char trepa[120];
+						sprintf(trepa, "CLIENTE - Reparticion del registro: %d (la fila activa era la %d)",
+							mpg->reparticion, (int)Dump::actCliente->Repa);
+						WriteBootLog(trepa);
+						Dump::actCliente = Dump::repasCliente[irepa];
+						LeeCCDatos();
+						break;
+					}
+				}
+			}
 			STRCPY(c_telef, mpg->telef);
 			STRCPY(c_direcc, mpg->direc);
 			STRCPY(c_cod, mpg->cc);
