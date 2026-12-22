@@ -1355,6 +1355,9 @@ int mpgcmp2(void const *k, void const *p)
     return *((int *) k) - ((struct mpag_ *) p)->nro;
 }
 
+void ReprocActualTran();			// dump.cpp
+void ResetPOSAcumInternal(void);	// dump.cpp
+
 //   Si el envio a la caja cobradora falla, borra del trans lo que agrego el propio envio:
 //   la factura a consumidor final (func 8), las promos de cobradora (26) y las percepciones
 //   (28, 31, 38). Son exactamente los registros posteriores a 'recAntesEnvio'.
@@ -1366,10 +1369,63 @@ static void DescartaEnvioCobradora(unsigned long recAntesEnvio)
 {
 	if (tDbf.RecCount() <= recAntesEnvio)
 		return;
+	unsigned long recBorrados = tDbf.RecCount() - recAntesEnvio;
 	for(tDbf.Go(recAntesEnvio + 1); !tDbf.Eof(); tDbf.Skip(1))
 		tDbf.Delete();
 	tDbf.Pack();
 	Dump::cTicket->LimpiarNoAnulables();
+
+	//   Borrar los registros no alcanza: el envio ya los habia procesado en memoria. El
+	//   descuento de ApliPromoCobra() quedaba restado en xTotal (ProcPlu) y en AcumDesctoPromo,
+	//   y la promo marcada como aplicada (tablaPromosAplicadas, ProcPromo), asi que al cobrar
+	//   en la misma caja ni se volvia a simular ni a aplicar: la pantalla pedia el total CON
+	//   descuento y la fiscal, que se arma desde el trans, salia SIN el renglon del descuento
+	//   (CO29 caja 1, 19/12, ticket 36318: fiscal $77.503,76, cobrado $38.751,88). Se rearma
+	//   todo desde el trans que quedo, igual que ReprocTransMayor() (FACTU.CPP). Lo que no esta
+	//   en el trans y ResetPOSAcumInternal() limpia se conserva a mano.
+	double ventaAntes = xTotal.VerVentaDouble();
+	double desctoAntes = AcumDesctoPromo;
+	int nroVendDoc = (Dump::docActual != nullptr) ? Dump::docActual->NroVendedor : 0;
+	int idParkingAnt = idParking;
+	double xPrecEcomAnt = xPrecEcom;
+	bool validadoCierreAnt = validadoCierreEstacionamiento;
+	long numsecuenciaAnt = numsecuencia;
+
+	GCStatic::AddLockToTrans("DescartaEnvioCobradora");
+	globalRedraw = true;
+	ResetPOSAcumInternal();
+	for(tDbf.Go(ActualTrans); !tDbf.Eof(); tDbf.Skip(1))
+		ReprocActualTran();
+	globalRedraw = false;
+	GCStatic::ReleaseLockFromTrans("DescartaEnvioCobradora");
+
+	idParking = idParkingAnt;
+	xPrecEcom = xPrecEcomAnt;
+	validadoCierreEstacionamiento = validadoCierreAnt;
+	if (numsecuenciaAnt != 0)
+	{
+		numsecuencia = numsecuenciaAnt;
+		WriteCmos(NSECUEN);
+	}
+	if (Dump::docActual != nullptr && nroVendDoc > 0)
+		Dump::docActual->NroVendedor = nroVendDoc;
+
+	char tdesc[200];
+	sprintf(tdesc, "COBRADORA - Envio descartado: %lu registros borrados; venta $%.2lf -> $%.2lf, descuento de promos $%.2lf -> $%.2lf",
+		recBorrados, ventaAntes, xTotal.VerVentaDouble(), desctoAntes, AcumDesctoPromo);
+	WriteBootLog(tdesc);
+	PrintTktTot(true);
+}
+
+//   El envio fallido no dejaba rastro del motivo: ni en el log ni en errormain.txt.
+static void LogFalloCobradora(const char *donde, System::Exception ^ex)
+{
+	char tmsg[400], tex[300];
+	tex[0] = 0;
+	if (ex != nullptr && ex->Message != nullptr)
+		Strings::StringToChar(ex->Message, tex, 290);
+	sprintf(tmsg, "COBRADORA - Fallo el envio (%s): %s", donde, tex);
+	WriteBootLog(tmsg);
 }
 
 // Envia el ticket a una cobradora externa.
@@ -1416,6 +1472,7 @@ bool EnviarACobradora()
 	catch (System::Exception^ ex)
 	{
 		ClearMsg();		
+		LogFalloCobradora("FACTSQL", ex);
 		DescartaEnvioCobradora(recAntesEnvio);
 		//xTotal.ClearDescuento();
 		xTotal.AddRecargo(10002, BDecimal::BDecimal(0));
@@ -1455,6 +1512,7 @@ bool EnviarACobradora()
 		MoveTicket("resu.tk", -1);
 		if(!plugin->SendToFact("resu.tk"))
 		{			
+			LogFalloCobradora("WFACT, SendToFact devolvio false", nullptr);
 			DescartaEnvioCobradora(recAntesEnvio);
 			//xTotal.ClearDescuento();
 			xTotal.AddRecargo(10002, BDecimal::BDecimal(0));
@@ -1480,6 +1538,7 @@ bool EnviarACobradora()
 	catch (System::Exception^ ex)
 	{
 		ClearMsg();
+		LogFalloCobradora("WFACT", ex);
 		DescartaEnvioCobradora(recAntesEnvio);
 		//xTotal.ClearDescuento();
 		xTotal.AddRecargo(10002, BDecimal::BDecimal(0));

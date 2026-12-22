@@ -5,6 +5,55 @@ Formato de fecha: AAAA-MM-DD.
 
 ---
 
+## 2026-12-22 - Cobradora: si el envio fallaba despues de aplicar promos, la fiscal salia sin el descuento
+
+Caso real (19/12): un ticket de 40 articulos por $77.503,76 con la promo 45 (50 %,
+$38.751,88). El cajero mando el ticket a la cobradora, el envio fallo y lo cobro en la misma caja con
+MercadoPago-QR por $38.751,88 (el total con descuento). La fiscal recibio los articulos **sin** el renglon del
+descuento: el pago respondio saldo 38751.88 y el ticket cerro igual por $77.503,76. En el trans no quedo ni el
+func 4 del descuento ni el func 26 de la promo.
+
+### Causa
+
+`EnviarACobradora()` (`MPAGO.CPP`) llama a `ApliPromoCobra()`, que simula y **aplica** las promos (traza
+`Para aplicar importe descto` antes de la pantalla de pagos, sin `PROMOSIM - fin`). Si el envio falla,
+`DescartaEnvioCobradora()` (de 2026-10-10) borra del trans lo que agrego el envio, pero no deshacia lo que ese
+procesamiento ya habia dejado en memoria:
+
+- `xTotal`: `ProcPlu` ya habia restado el descuento -> la pantalla de pagos pedia el total con descuento.
+- `tablaPromosAplicadas` (`ProcPromo`): la promo quedaba como aplicada -> `CalcularPromosAntesMP()` y
+  `AplicarPromociones()` la salteaban y el descuento no se volvia a grabar.
+- `AcumDesctoPromo` (el `AHORRO` impreso), los acumuladores de IVA y el comprobante del webapi.
+
+La fiscal se arma desde el trans, por eso salio a precio lleno. Ademas, el `catch` no dejaba el motivo del
+fallo en ningun lado.
+
+### Cambio
+
+- `DescartaEnvioCobradora()`: despues de borrar, rearma la memoria desde el trans que quedo, como
+  `ReprocTransMayor()` (`ResetPOSAcumInternal()` + `ReprocActualTran()` de cada registro con
+  `globalRedraw`). Conserva a mano lo que no esta en el trans: `idParking`, `xPrecEcom`,
+  `validadoCierreEstacionamiento`, `numsecuencia` y el vendedor del comprobante del webapi. Traza:
+  `COBRADORA - Envio descartado: <n> registros borrados; venta $<antes> -> $<despues>, descuento de promos
+  $<antes> -> $<despues>`.
+- Nueva `LogFalloCobradora()`: `COBRADORA - Fallo el envio (<rama>): <mensaje de la excepcion>` en el `catch`
+  de `FACTSQL`, en el `!SendToFact` y en el `catch` de `WFACT`.
+
+### Validar
+
+- Ticket con promo enviado a cobradora con el envio fallando (por ejemplo, sin conexion al SQL): en el log
+  las dos trazas nuevas, la venta vuelve al total sin descuento, y al cobrar en la caja aparecen
+  `PROMOSIM - simula`/`fin` y `Para aplicar` otra vez; a la fiscal llega la linea `m|...` del descuento y la
+  respuesta del pago es saldo 0.00.
+- Envio que sale bien: sin cambios.
+
+### Pendiente
+
+- Regularizar el ticket del caso real (fiscal $38.751,88 por encima de lo cobrado): contabilidad.
+- El motivo del fallo del 19/12 no se sabe: buscar `ErrorSql.txt` de esa caja.
+
+---
+
 ## 2026-12-22 - Cliente con varias reparticiones: la promo de la reparticion elegida no descontaba
 
 Caso real (caja de prueba): un cliente con las reparticiones 8 y 17, factura B 132. El cajero eligio
